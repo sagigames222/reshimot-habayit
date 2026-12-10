@@ -1,0 +1,13 @@
+{
+  "rules": {
+    "slots": {
+      "$slot": {
+        ".write": "auth != null && !data.exists() && ($slot === 's1' || $slot === 's2' || $slot === 's3') && newData.child('uid').val() === auth.uid && newData.child('code').val() === 'הקוד-שלך'"
+      }
+    },
+    "data": {
+      ".read": "auth != null && (root.child('slots/s1/uid').val() === auth.uid || root.child('slots/s2/uid').val() === auth.uid || root.child('slots/s3/uid').val() === auth.uid)",
+      ".write": "auth != null && (root.child('slots/s1/uid').val() === auth.uid || root.child('slots/s2/uid').val() === auth.uid || root.child('slots/s3/uid').val() === auth.uid)"
+    }
+  }
+}

@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8b04a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="רשימות">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playpen+Sans+Hebrew:wght@400;500;600&family=Rubik:wght@400;500&display=swap" rel="stylesheet">
+<title>רשימות הבית</title>
+<style>
+  /*
+    Brand: the fridge door.
+    Saffron fridge enamel, legal-pad sheets stuck to it, each person writes in her own pen.
+  */
+  :root {
+    --fridge: #e8b04a;          /* saffron enamel, the page */
+    --fridge-deep: #d99a2b;
+    --on-fridge: #2a1f0e;       /* text on the fridge */
+    --on-fridge-2: rgba(42, 31, 14, 0.72);
+    --paper: #fffaf0;           /* the pad sheet */
+    --paper-2: #f6efdf;
+    --rule: rgba(64, 110, 190, 0.20);   /* blue ruled lines */
+    --margin: rgba(207, 72, 60, 0.50);  /* red margin line */
+    --binding: #b5453a;         /* pad's top binding */
+    --text: #2a1f0e;
+    --text-2: #5e5140;
+    --muted: #7a6c58;
+    --bar: #2a1f0e;             /* tab bar */
+    --on-bar: #f6efdf;
+    --ink-avigail: #2b4cc0;     /* blue pen */
+    --ink-efrat: #0f7a62;       /* green pen */
+    --ink: var(--ink-avigail);
+    --on-ink: #ffffff;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --hand: "Playpen Sans Hebrew", Rubik, system-ui, sans-serif;
+    --ui: Rubik, "Noto Sans Hebrew", system-ui, sans-serif;
+    --r-control: 10px;
+    --r-sheet: 12px;
+    --stuck: 0 1px 0 rgba(42, 31, 14, 0.06), 0 12px 24px -10px rgba(90, 55, 0, 0.45);
+  }
+  body[data-user="efrat"] { --ink: var(--ink-efrat); }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fridge: #1d1812;
+      --fridge-deep: #2a2219;
+      --on-fridge: #f3e9d6;
+      --on-fridge-2: rgba(243, 233, 214, 0.70);
+      --paper: #2a241c;
+      --paper-2: #342c22;
+      --rule: rgba(140, 170, 235, 0.13);
+      --margin: rgba(235, 110, 95, 0.40);
+      --binding: #c25a45;
+      --text: #f3e9d6;
+      --text-2: #c4b8a3;
+      --muted: #a29680;
+      --bar: #f3e9d6;
+      --on-bar: #2a1f0e;
+      --ink-avigail: #9db1ff;
+      --ink-efrat: #66cdab;
+      --on-ink: #1d1812;
+      --stuck: 0 12px 28px -12px rgba(0, 0, 0, 0.7);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--ui);
+    font-size: 16px;
+    line-height: 1.5;
+    background: var(--fridge);
+    color: var(--on-fridge);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; }
+  :focus-visible { outline: 2px solid var(--on-fridge); outline-offset: 2px; border-radius: 6px; }
+  .sheet :focus-visible { outline-color: var(--ink); }
+  [hidden] { display: none !important; }
+  .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  .wrap {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: calc(24px + env(safe-area-inset-top)) 20px 0;
+  }
+
+  /* ---------- Landing: two notes on the fridge ---------- */
+  #landing .wrap {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-bottom: 64px;
+  }
+  .wordmark { margin: 0 0 4px; font-size: 15px; font-weight: 500; color: var(--on-fridge-2); }
+  #landing h1 { margin: 0 0 40px; font-family: var(--hand); font-size: 44px; font-weight: 600; line-height: 1.2; }
+  .people { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .note {
+    position: relative;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0;
+    padding: 24px 12px 20px;
+    --fill: color-mix(in srgb, var(--pen) 12%, var(--paper));
+    background: var(--paper);
+    border-radius: 4px;
+    box-shadow: var(--stuck);
+    color: var(--text);
+    transform: rotate(var(--tilt));
+    transition: transform 220ms var(--ease);
+    animation: stick 760ms var(--ease) both;
+  }
+  .note[data-user="avigail"] { --tilt: 2.5deg; --pen: var(--ink-avigail); }
+  .note[data-user="efrat"] { --tilt: -2deg; --pen: var(--ink-efrat); animation-delay: 120ms; }
+  .note:hover { transform: rotate(0deg) translateY(-4px); }
+  .note:active { transform: rotate(0deg) scale(0.98); }
+  .magnet {
+    position: absolute; top: -10px; left: 50%;
+    width: 24px; height: 24px; margin-left: -12px;
+    border-radius: 50%;
+    background: var(--pen);
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 3px 6px rgba(42, 31, 14, 0.3);
+  }
+  /* hand-drawn animals, drawn in each person's pen */
+  .ill {
+    width: 96px; height: 96px; margin-bottom: 4px;
+    fill: var(--fill); stroke: var(--pen); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+    transition: transform 260ms var(--ease);
+  }
+  .ill .line { fill: none; stroke-width: 2; }
+  .ill .eye { fill: var(--pen); stroke: none; }
+  .ill .shine { fill: var(--paper); stroke: none; }
+  .ill .cheek { fill: #f29aa3; stroke: none; opacity: 0.55; }
+  .ill .nose { fill: #e47f8c; stroke: none; }
+  .ill .inner { fill: #f6c3c8; stroke: none; opacity: 0.8; }
+  .ill .tube-out { fill: none; stroke-width: 12; }
+  .ill .tube-in { fill: none; stroke: var(--fill); stroke-width: 7; }
+  .note:hover .ill { transform: rotate(-4deg) translateY(-2px); }
+  .note .pname { font-family: var(--hand); font-size: 34px; font-weight: 500; line-height: 1.2; color: var(--pen); }
+  .note .go { font-size: 13px; color: var(--muted); }
+  /* ---------- Gate: join code ---------- */
+  .gate-wrap {
+    min-height: 100dvh;
+    display: flex; flex-direction: column; justify-content: center;
+    padding-bottom: 64px;
+  }
+  #gate h1 { margin: 0 0 32px; font-family: var(--hand); font-size: 44px; font-weight: 600; line-height: 1.2; }
+  .gate-note {
+    background: var(--paper); color: var(--text);
+    border-radius: var(--r-sheet);
+    box-shadow: var(--stuck);
+    padding: 24px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .gate-text { margin: 0; color: var(--text-2); font-size: 15px; }
+  #code {
+    border: 0; border-bottom: 2px solid var(--rule); background: none; outline: none;
+    font-family: var(--hand); font-size: 36px; font-weight: 500; text-align: center;
+    letter-spacing: 0.2em; padding: 8px 0;
+    direction: ltr;
+    transition: border-color 160ms var(--ease);
+  }
+  #code:focus { border-bottom-color: var(--binding); }
+  #code::placeholder { color: var(--muted); letter-spacing: 0; font-size: 24px; }
+  .gate-btn {
+    height: 48px; border-radius: var(--r-control);
+    background: var(--bar); color: var(--on-bar); font-weight: 500;
+    transition: transform 120ms var(--ease), opacity 160ms var(--ease);
+  }
+  .gate-btn:active { transform: scale(0.98); }
+  .gate-btn:disabled { opacity: 0.6; }
+  .gate-error { margin: 0; font-size: 14px; color: var(--binding); }
+  .gate-msg { margin: 0; color: var(--on-fridge-2); }
+  .gate-msg:empty { display: none; }
+
+  .summary { margin: 40px 0 0; font-size: 15px; color: var(--on-fridge-2); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Main ---------- */
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .who {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 36px; padding: 0 12px 0 10px;
+    border-radius: 18px;
+    background: var(--paper);
+    color: var(--text);
+    box-shadow: 0 2px 6px -2px rgba(90, 55, 0, 0.35);
+    font-weight: 500;
+    transition: transform 160ms var(--ease);
+  }
+  .who:active { transform: scale(0.97); }
+  .who .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18); }
+  .who .icon { width: 16px; height: 16px; color: var(--muted); }
+  .today { font-size: 14px; color: var(--on-fridge-2); }
+
+  #main { overflow-x: clip; touch-action: pan-y; }
+  .page { padding-bottom: calc(120px + env(safe-area-inset-bottom)); animation: fade 240ms var(--ease) backwards; }
+  .page.slide { animation: slidein 280ms var(--ease) backwards; }
+  @keyframes slidein { from { opacity: 0; transform: translateX(var(--enter-x, 0)); } }
+  .page > h1 { margin: 0 0 20px; font-family: var(--hand); font-size: 40px; font-weight: 600; line-height: 1.2; }
+
+  /* the legal-pad sheet */
+  .sheet {
+    position: relative;
+    background: var(--paper);
+    color: var(--text);
+    border-radius: var(--r-sheet);
+    box-shadow: var(--stuck);
+    padding: 18px 0 8px;
+    overflow: hidden;
+  }
+  .sheet::before {          /* binding strip */
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 8px; background: var(--binding);
+  }
+  .sheet::after {           /* red margin line */
+    content: ""; position: absolute; top: 8px; bottom: 0; inset-inline-start: 52px; width: 1.5px; background: var(--margin);
+  }
+  .list-block + .list-block { margin-top: 40px; }
+
+  /* extra list title: on the fridge, like the page title */
+  .block-head {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 16px;
+  }
+  .list-title {
+    flex: 1; min-width: 0;
+    border: 0; background: none; outline: none;
+    font-family: var(--hand); font-size: 36px; font-weight: 600; line-height: 1.2;
+    color: var(--on-fridge);
+    padding: 0 8px; margin-inline-start: -8px;
+    border-radius: 10px;
+    transition: background-color 160ms var(--ease);
+  }
+  .list-title::placeholder { color: var(--on-fridge-2); font-weight: 500; font-size: 26px; }
+  .list-title:focus { background: color-mix(in srgb, var(--on-fridge) 8%, transparent); }
+  .block-head .count { color: var(--on-fridge-2); }
+  .block-head .ghost { color: var(--on-fridge-2); }
+  .block-head .ghost:hover { background: color-mix(in srgb, var(--on-fridge) 10%, transparent); color: var(--on-fridge); }
+  .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ghost {
+    width: 36px; height: 36px; display: grid; place-items: center;
+    border-radius: 8px; color: var(--muted);
+    transition: background-color 160ms var(--ease), color 160ms var(--ease);
+  }
+  .ghost:hover { background: var(--paper-2); color: var(--text); }
+
+  .items { list-style: none; margin: 0; padding: 0; }
+  .item {
+    display: flex; align-items: center;
+    min-height: 52px;
+    padding: 4px 8px 4px 0;
+    padding-inline-start: 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .check {
+    width: 24px; height: 24px; flex: none;
+    margin-inline-end: 26px;
+    display: grid; place-items: center;
+    border-radius: 7px;
+    border: 1.5px solid var(--muted);
+    background: var(--paper);
+    transition: background-color 180ms var(--ease), border-color 180ms var(--ease), transform 120ms var(--ease);
+  }
+  .check:active { transform: scale(0.88); }
+  .check svg { width: 16px; height: 16px; fill: none; stroke: var(--on-ink); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  .check path { stroke-dasharray: 22; stroke-dashoffset: 22; transition: stroke-dashoffset 220ms var(--ease) 60ms; }
+  .done .check { background: var(--ink); border-color: var(--ink); }
+  .done .check path { stroke-dashoffset: 0; }
+
+  .text-wrap { flex: 1; min-width: 0; cursor: pointer; padding: 8px 0; }
+  .text {
+    position: relative;
+    font-family: var(--hand); font-size: 18px; line-height: 1.4;
+    overflow-wrap: anywhere;
+    transition: color 200ms var(--ease);
+  }
+  /* signature: the pen line that crosses a finished item */
+  .text::after {
+    content: "";
+    position: absolute;
+    inset-inline: -3px;
+    top: 52%;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--ink);
+    transform: scaleX(0) rotate(-1.2deg);
+    transform-origin: right center;
+    transition: transform 280ms var(--ease);
+  }
+  .done .text { color: var(--muted); }
+  .done .text::after { transform: scaleX(1) rotate(-1.2deg); }
+  .item .del { opacity: 0.55; }
+  .item:hover .del, .item .del:focus-visible { opacity: 1; }
+
+  /* who added it, in her pen */
+  .by {
+    flex: none; margin-inline-end: 4px;
+    font-family: var(--hand); font-size: 13px; font-weight: 500; line-height: 16px;
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .by[data-by="avigail"] { color: var(--ink-avigail); background: color-mix(in srgb, var(--ink-avigail) 10%, transparent); }
+  .by[data-by="efrat"] { color: var(--ink-efrat); background: color-mix(in srgb, var(--ink-efrat) 10%, transparent); }
+  .done .by { opacity: 0.55; }
+
+  .add {
+    display: flex; align-items: center;
+    min-height: 52px;
+    padding-inline-start: 14px;
+    padding-inline-end: 12px;
+    border-bottom: 1px solid var(--rule);
+    transition: background-color 160ms var(--ease);
+  }
+  .add:focus-within { background: var(--paper-2); }
+  .add .icon { width: 24px; height: 20px; margin-inline-end: 26px; color: var(--ink); stroke-width: 2; }
+  .add input {
+    flex: 1; min-width: 0;
+    border: 0; background: none; outline: none;
+    font-family: var(--hand); font-size: 18px;
+    padding: 12px 0;
+  }
+  .add input::placeholder { color: var(--muted); }
+
+  .list-foot { display: flex; justify-content: flex-end; padding: 8px 12px 0; }
+  .clear {
+    height: 32px; padding: 0 12px; border-radius: 8px;
+    font-size: 14px; color: var(--text-2);
+    transition: background-color 160ms var(--ease);
+  }
+  .clear:hover { background: var(--paper-2); }
+  .empty-foot { height: 8px; }
+
+  .add-list {
+    margin-top: 20px;
+    width: 100%;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    height: 56px;
+    border-radius: var(--r-sheet);
+    border: 2px dashed color-mix(in srgb, var(--on-fridge) 35%, transparent);
+    color: var(--on-fridge); font-weight: 500;
+    transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+  }
+  .add-list:hover { background: color-mix(in srgb, var(--on-fridge) 6%, transparent); border-color: color-mix(in srgb, var(--on-fridge) 55%, transparent); }
+
+  /* ---------- Floating tab bar ---------- */
+  .tabbar {
+    position: fixed;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex; gap: 4px;
+    padding: 6px;
+    background: var(--bar);
+    border-radius: 28px;
+    box-shadow: 0 12px 28px -8px rgba(42, 31, 14, 0.55);
+  }
+  .tab {
+    display: flex; align-items: center; gap: 8px;
+    height: 48px; padding: 0 22px;
+    border-radius: 22px;
+    color: color-mix(in srgb, var(--on-bar) 70%, transparent);
+    font-weight: 500;
+    transition: background-color 200ms var(--ease), color 200ms var(--ease);
+  }
+  .tab:hover { color: var(--on-bar); }
+  .tab[aria-current="page"] { background: var(--fridge); color: var(--on-fridge); }
+  @media (prefers-color-scheme: dark) {
+    .tab[aria-current="page"] { background: #e8b04a; color: #2a1f0e; }
+  }
+
+  @keyframes stick {
+    0% { opacity: 0; transform: translateY(-16px) rotate(0deg) scale(1.04); }
+    60% { opacity: 1; }
+    100% { opacity: 1; transform: rotate(var(--tilt)); }
+  }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-list-plus" viewBox="0 0 24 24"><path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></symbol>
+</svg>
+
+<section id="gate">
+  <div class="wrap gate-wrap">
+    <p class="wordmark">רשימות הבית</p>
+    <h1 id="gate-title">מתחברים…</h1>
+    <form class="gate-note" id="join-form" hidden>
+      <p class="gate-text">המכשיר הזה עוד לא מחובר לרשימות. צריך להקליד את הקוד רק פעם אחת.</p>
+      <input id="code" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="קוד" aria-label="קוד כניסה">
+      <button class="gate-btn" type="submit">חיבור המכשיר</button>
+      <p class="gate-error" id="join-error" role="alert" hidden></p>
+    </form>
+    <p class="gate-msg" id="gate-msg"></p>
+  </div>
+</section>
+
+<section id="landing" hidden>
+  <div class="wrap">
+    <p class="wordmark">רשימות הבית</p>
+    <h1>מי נכנסת?</h1>
+    <div class="people">
+      <button class="note" data-user="avigail">
+        <span class="magnet" aria-hidden="true"></span>
+        <svg class="ill" viewBox="0 0 100 100" aria-hidden="true"><!-- rabbit -->
+          <path d="M39 44 C30 28 29 9 36 6 C44 3 47 22 46 42"/>
+          <path d="M55 42 C55 23 60 4 68 8 C75 12 69 30 61 45"/>
+          <path class="inner" d="M40 38 C35 27 34 14 37 11 C41 9 43 24 43 37 Z"/>
+          <path class="inner" d="M58 37 C58 25 62 12 66 13 C69 15 66 27 61 38 Z"/>
+          <ellipse cx="78" cy="86" rx="6" ry="5.5"/>
+          <path d="M33 66 C22 78 27 95 50 95 C73 95 78 78 67 66 Z"/>
+          <ellipse cx="50" cy="55" rx="21" ry="17"/>
+          <ellipse cx="43" cy="88" rx="5" ry="3.5"/>
+          <ellipse cx="57" cy="88" rx="5" ry="3.5"/>
+          <circle class="eye" cx="42.5" cy="52" r="2.6"/><circle class="shine" cx="43.3" cy="51.1" r="0.8"/>
+          <circle class="eye" cx="57.5" cy="52" r="2.6"/><circle class="shine" cx="58.3" cy="51.1" r="0.8"/>
+          <circle class="cheek" cx="37.5" cy="59" r="3.6"/>
+          <circle class="cheek" cx="62.5" cy="59" r="3.6"/>
+          <path class="nose" d="M47.6 57.6 Q50 56.4 52.4 57.6 Q51.2 60 50 60 Q48.8 60 47.6 57.6 Z"/>
+          <path class="line" d="M50 60 V62.5 M50 62.5 Q47.5 65 45.5 63 M50 62.5 Q52.5 65 54.5 63"/>
+        </svg>
+        <span class="pname">אביגיל</span>
+        <span class="go">כניסה</span>
+      </button>
+      <button class="note" data-user="efrat">
+        <span class="magnet" aria-hidden="true"></span>
+        <svg class="ill" viewBox="0 0 100 100" aria-hidden="true"><!-- elephant -->
+          <path d="M35 42 C14 28 4 52 12 65 C18 75 32 72 37 62 Z"/>
+          <path d="M65 42 C86 28 96 52 88 65 C82 75 68 72 63 62 Z"/>
+          <path class="inner" d="M32 47 C19 40 13 55 17 62 C21 68 30 66 33 60 Z"/>
+          <path class="inner" d="M68 47 C81 40 87 55 83 62 C79 68 70 66 67 60 Z"/>
+          <path d="M33 66 C28 80 30 95 37 95 L63 95 C70 95 72 80 67 66 Z"/>
+          <path class="line" d="M44 95 V87 M56 95 V87"/>
+          <path class="tube-out" d="M50 60 C50 73 52 81 58 81 C62.5 81 63.5 76.5 60.5 74.5"/>
+          <path class="tube-in" d="M50 60 C50 73 52 81 58 81 C62.5 81 63.5 76.5 60.5 74.5"/>
+          <ellipse cx="50" cy="50" rx="20" ry="18"/>
+          <path class="tube-in" d="M50 64 V68"/>
+          <path class="line" d="M47 33 Q48.5 28 50 32 Q51.5 28 53 33"/>
+          <circle class="eye" cx="42.5" cy="48" r="2.6"/><circle class="shine" cx="43.3" cy="47.1" r="0.8"/>
+          <circle class="eye" cx="57.5" cy="48" r="2.6"/><circle class="shine" cx="58.3" cy="47.1" r="0.8"/>
+          <circle class="cheek" cx="37.5" cy="56" r="3.6"/>
+          <circle class="cheek" cx="62.5" cy="56" r="3.6"/>
+        </svg>
+        <span class="pname">אפרת</span>
+        <span class="go">כניסה</span>
+      </button>
+    </div>
+    <p class="summary" id="summary"></p>
+  </div>
+</section>
+
+<section id="main" hidden>
+  <div class="wrap">
+    <header class="top">
+      <button class="who" id="switch" aria-label="החלפת משתמשת">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="who-name"></span>
+        <svg class="icon"><use href="#i-swap"/></svg>
+      </button>
+      <span class="today" id="today"></span>
+    </header>
+
+    <div class="page" id="page-shop">
+      <h1>רשימת קניות</h1>
+      <div id="shop-lists"></div>
+      <button class="add-list" id="add-list"><svg class="icon"><use href="#i-list-plus"/></svg>רשימה נוספת</button>
+    </div>
+
+    <div class="page" id="page-chores" hidden>
+      <h1>מטלות לבית</h1>
+      <div id="chores-list"></div>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="ניווט">
+    <button class="tab" data-tab="shop"><svg class="icon"><use href="#i-cart"/></svg>קניות</button>
+    <button class="tab" data-tab="chores"><svg class="icon"><use href="#i-house"/></svg>מטלות</button>
+  </nav>
+</section>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getDatabase, ref, onValue, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+/* Paste the web-app config from the Firebase console here */
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyBbzlUxrbACGI042-W8ubC4f1pT2lphWls',
+  authDomain: 'reshimot-habayit.firebaseapp.com',
+  databaseURL: 'https://reshimot-habayit-default-rtdb.europe-west1.firebasedatabase.app',
+  projectId: 'reshimot-habayit',
+  storageBucket: 'reshimot-habayit.firebasestorage.app',
+  messagingSenderId: '588278941419',
+  appId: '1:588278941419:web:e5980b5cb3b6028b9a20ae'
+};
+
+const PEOPLE = { avigail: 'אביגיל', efrat: 'אפרת' };
+const LOCAL_KEY = 'beit-lists-v1';   // old on-device data, uploaded once
+const TAB_KEY = 'beit-tab';
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = s => document.querySelector(s);
+const stable = v => v && typeof v === 'object'
+  ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'
+  : JSON.stringify(v);
+
+let lists = null;            // { id: { kind, title, t, items: { id: { text, done, by, t } } } }
+let user = null;
+let tab = 'shop';
+try { tab = localStorage.getItem(TAB_KEY) || 'shop'; } catch (e) {}
+
+/* ---------- screens ---------- */
+function screen(name) {
+  for (const s of ['gate', 'landing', 'main']) $('#' + s).hidden = s !== name;
+}
+function gateMessage(title, msg, showForm = false) {
+  screen('gate');
+  $('#gate-title').textContent = title;
+  $('#gate-msg').textContent = msg || '';
+  $('#join-form').hidden = !showForm;
+}
+
+/* ---------- firebase: sign in, check this device has a slot ---------- */
+let db, uid;
+if (!FIREBASE_CONFIG.apiKey) {
+  gateMessage('עוד לא מחובר', 'חסרות הגדרות Firebase בקובץ');
+} else {
+  const app = initializeApp(FIREBASE_CONFIG);
+  const auth = getAuth(app);
+  db = getDatabase(app);
+  onAuthStateChanged(auth, u => {
+    if (!u) {
+      signInAnonymously(auth).catch(() => gateMessage('אין חיבור', 'צריך אינטרנט כדי להתחבר בפעם הראשונה'));
+      return;
+    }
+    uid = u.uid;
+    checkAccess();
+  });
+}
+
+const denied = e => /permission/i.test(String(e && (e.code || e.message)));
+
+async function checkAccess() {
+  try {
+    await get(ref(db, 'data/ok'));
+    startSync();
+  } catch (e) {
+    if (denied(e)) gateMessage('קוד כניסה', '', true);
+    else gateMessage('אין חיבור', 'בדקו את האינטרנט ונסו שוב');
+  }
+}
+
+$('#join-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('#code').value.trim();
+  const err = $('#join-error');
+  if (!code) return;
+  err.hidden = true;
+  const btn = $('#join-form button');
+  btn.disabled = true;
+  for (const slot of ['s1', 's2', 's3']) {
+    try {
+      await set(ref(db, 'slots/' + slot), { uid, code, at: Date.now() });
+      btn.disabled = false;
+      startSync();
+      return;
+    } catch (e2) { /* taken or wrong code, try the next slot */ }
+  }
+  btn.disabled = false;
+  err.textContent = 'הקוד שגוי, או שכבר מחוברים 3 מכשירים';
+  err.hidden = false;
+});
+
+/* ---------- sync ---------- */
+function normalize(v) {
+  const out = {};
+  for (const id in (v || {})) {
+    const l = v[id] || {};
+    const items = {};
+    for (const iid in (l.items || {})) {
+      const it = l.items[iid] || {};
+      items[iid] = { text: it.text || '', done: !!it.done, by: it.by || '', t: it.t || 0 };
+    }
+    out[id] = { kind: l.kind || 'shop', title: l.title || '', t: l.t || 0, items };
+  }
+  if (!out.main) out.main = { kind: 'shop', title: '', t: 0, items: {} };
+  if (!out.chores) out.chores = { kind: 'chores', title: '', t: 0, items: {} };
+  return out;
+}
+
+function fromLocal() {
+  // turn the old on-device lists into the shared shape
+  let old = null;
+  try { old = JSON.parse(localStorage.getItem(LOCAL_KEY)); } catch (e) {}
+  const out = normalize({});
+  if (!old || !old.shop) return out;
+  let t = Date.now();
+  const conv = arr => Object.fromEntries((arr || []).map(it => [it.id, { text: it.text, done: !!it.done, by: it.by || '', t: t++ }]));
+  old.shop.forEach((l, i) => {
+    if (i === 0) out.main.items = conv(l.items);
+    else out[l.id] = { kind: 'shop', title: l.title || '', t: t++, items: conv(l.items) };
+  });
+  out.chores.items = conv(old.chores && old.chores.items);
+  return out;
+}
+
+let started = false;
+function startSync() {
+  if (started) return;
+  started = true;
+  screen('landing');
+  $('#summary').textContent = 'טוען…';
+  onValue(ref(db, 'data/lists'), snap => {
+    if (!snap.exists()) {
+      set(ref(db, 'data/lists'), fromLocal()).then(() => {
+        try { localStorage.removeItem(LOCAL_KEY); } catch (e) {}
+      });
+      return;
+    }
+    const incoming = normalize(snap.val());
+    if (lists && stable(incoming) === stable(lists)) return; // our own change echoing back
+    lists = incoming;
+    renderLanding();
+    if (user) renderPage(true);
+  }, () => gateMessage('אין גישה', 'המכשיר הזה כבר לא מחובר לרשימות'));
+}
+
+const write = p => p.catch(e => console.warn('save failed', e));
+const path = (...parts) => ref(db, 'data/lists/' + parts.join('/'));
+
+/* ---------- helpers ---------- */
+const sortedItems = l => Object.entries(l.items).map(([id, it]) => ({ id, ...it })).sort((a, b) => a.t - b.t);
+const shopIds = () => Object.keys(lists).filter(id => lists[id].kind === 'shop')
+  .sort((a, b) => (a === 'main' ? -1 : b === 'main' ? 1 : lists[a].t - lists[b].t));
+
+function countLabel(l) {
+  const all = Object.values(l.items);
+  const open = all.filter(i => !i.done).length;
+  if (!all.length) return '';
+  if (!open) return 'הכול מסומן';
+  return open === 1 ? 'נשאר 1' : `נשארו ${open}`;
+}
+
+/* ---------- landing ---------- */
+function renderLanding() {
+  if (!lists) return;
+  let shop = 0;
+  for (const id of shopIds()) shop += Object.values(lists[id].items).filter(i => !i.done).length;
+  const chores = Object.values(lists.chores.items).filter(i => !i.done).length;
+  const parts = [];
+  if (shop) parts.push(shop === 1 ? 'פריט אחד לקנות' : `${shop} פריטים לקנות`);
+  if (chores) parts.push(chores === 1 ? 'מטלה אחת' : `${chores} מטלות`);
+  $('#summary').textContent = parts.length ? 'ברשימות עכשיו: ' + parts.join(' · ') : 'הרשימות ריקות';
+}
+
+function enter(p) {
+  user = p;
+  document.body.dataset.user = p;
+  $('#who-name').textContent = PEOPLE[p];
+  screen('main');
+  showTab(tab);
+}
+function leave() {
+  user = null;
+  delete document.body.dataset.user;
+  screen('landing');
+  renderLanding();
+}
+
+/* ---------- lists ---------- */
+function itemHTML(it) {
+  return `<li class="item${it.done ? ' done' : ''}" data-item="${it.id}">
+    <button class="check" role="checkbox" aria-checked="${it.done}" aria-label="סימון ${esc(it.text)}" data-act="toggle">
+      <svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+    </button>
+    <span class="text-wrap" data-act="toggle"><span class="text">${esc(it.text)}</span></span>
+    ${PEOPLE[it.by] ? `<span class="by" data-by="${it.by}" title="נוסף על ידי ${PEOPLE[it.by]}">${PEOPLE[it.by]}</span>` : ''}
+    <button class="ghost del" aria-label="מחיקת ${esc(it.text)}" data-act="del-item"><svg class="icon"><use href="#i-x"/></svg></button>
+  </li>`;
+}
+
+function listHTML(id) {
+  const l = lists[id];
+  const kind = id === 'chores' ? 'chores' : id === 'main' ? 'main' : 'extra';
+  const all = sortedItems(l);
+  const items = [...all.filter(i => !i.done), ...all.filter(i => i.done)];
+  const hasDone = all.some(i => i.done);
+  const head = kind === 'extra'
+    ? `<div class="block-head">
+        <input class="list-title" data-act="title" value="${esc(l.title)}" placeholder="שם הרשימה, למשל סופר-פארם" aria-label="שם הרשימה">
+        <span class="count">${countLabel(l)}</span>
+        <button class="ghost" aria-label="מחיקת הרשימה" data-act="del-list"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </div>`
+    : `<span class="count" hidden>${countLabel(l)}</span>`;
+  const label = kind === 'chores' ? 'הוספת מטלה' : 'הוספת פריט';
+  return `<section class="list-block" data-list="${id}">
+    ${head}
+    <div class="sheet">
+    <ul class="items">${items.map(itemHTML).join('')}</ul>
+    <form class="add" data-act="add">
+      <svg class="icon"><use href="#i-plus"/></svg>
+      <input name="t" placeholder="${label}" autocomplete="off" enterkeyhint="enter" aria-label="${label}">
+    </form>
+    <div class="list-foot"${hasDone ? '' : ' hidden'}><button class="clear" data-act="clear">ניקוי המסומנים</button></div>
+    <div class="empty-foot"${hasDone ? ' hidden' : ''}></div>
+    </div>
+  </section>`;
+}
+
+function renderPage(keepFocus) {
+  if (!lists || !user) return;
+  // remember what was focused so a remote update doesn't kick you out of a field
+  let focus = null;
+  const a = document.activeElement;
+  if (keepFocus && a && a.tagName === 'INPUT' && a.closest('[data-list]')) {
+    focus = { list: a.closest('[data-list]').dataset.list, cls: a.classList.contains('list-title') ? '.list-title' : '.add input', value: a.value, start: a.selectionStart, end: a.selectionEnd };
+  }
+  if (tab === 'shop') $('#shop-lists').innerHTML = shopIds().map(listHTML).join('');
+  else $('#chores-list').innerHTML = listHTML('chores');
+  if (focus) {
+    const el = document.querySelector(`[data-list="${focus.list}"] ${focus.cls}`);
+    if (el) {
+      if (focus.cls === '.add input') el.value = focus.value;
+      el.focus({ preventScroll: true });
+      try { el.setSelectionRange(focus.start, focus.end); } catch (e) {}
+    }
+  }
+}
+
+function rerenderList(id) {
+  const old = document.querySelector(`[data-list="${id}"]`);
+  if (!old) return null;
+  old.insertAdjacentHTML('afterend', listHTML(id));
+  old.remove();
+  return document.querySelector(`[data-list="${id}"]`);
+}
+function refreshMeta(sec, l) {
+  const hasDone = Object.values(l.items).some(i => i.done);
+  sec.querySelector('.count').textContent = countLabel(l);
+  sec.querySelector('.list-foot').hidden = !hasDone;
+  sec.querySelector('.empty-foot').hidden = hasDone;
+}
+
+const ORDER = ['shop', 'chores'];
+const pageEl = t => $(t === 'shop' ? '#page-shop' : '#page-chores');
+
+function showTab(next, enterX) {
+  tab = next;
+  try { localStorage.setItem(TAB_KEY, tab); } catch (e) {}
+  document.querySelectorAll('.tab').forEach(b => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $('#page-shop').hidden = tab !== 'shop';
+  $('#page-chores').hidden = tab !== 'chores';
+  renderPage(false);
+  const el = pageEl(tab);
+  el.classList.remove('slide');
+  if (enterX) {
+    el.style.setProperty('--enter-x', enterX + 'px');
+    void el.offsetWidth;
+    el.classList.add('slide');
+  }
+  window.scrollTo(0, 0);
+}
+
+/* ---------- swipe between pages ----------
+   RTL: the next page sits to the left, so dragging right moves forward. */
+(() => {
+  const main = $('#main');
+  let sx = 0, sy = 0, dx = 0, axis = null, el = null, active = false;
+  const neighbor = d => ORDER[ORDER.indexOf(tab) + (d > 0 ? 1 : -1)];
+
+  main.addEventListener('touchstart', e => {
+    if (e.touches.length > 1 || e.target.closest('input, .tabbar')) { active = false; return; }
+    active = true; axis = null; dx = 0;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    el = pageEl(tab);
+  }, { passive: true });
+
+  main.addEventListener('touchmove', e => {
+    if (!active) return;
+    dx = e.touches[0].clientX - sx;
+    const dy = e.touches[0].clientY - sy;
+    if (!axis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    if (axis !== 'x') return;
+    const move = neighbor(dx) ? dx : dx * 0.25; // resist at the ends
+    el.style.transition = 'none';
+    el.style.transform = `translateX(${move}px)`;
+  }, { passive: true });
+
+  const end = () => {
+    if (!active || axis !== 'x') { active = false; return; }
+    active = false;
+    const next = neighbor(dx);
+    el.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms';
+    if (next && Math.abs(dx) > 70) {
+      const dir = Math.sign(dx);
+      el.style.transform = `translateX(${dir * window.innerWidth}px)`;
+      el.style.opacity = '0';
+      const done = el;
+      setTimeout(() => {
+        done.style.transition = done.style.transform = done.style.opacity = '';
+        showTab(next, -dir * 60);
+      }, 180);
+    } else {
+      el.style.transform = '';
+      setTimeout(() => { el.style.transition = ''; }, 220);
+    }
+  };
+  main.addEventListener('touchend', end);
+  main.addEventListener('touchcancel', end);
+})();
+
+/* ---------- events ---------- */
+document.querySelectorAll('.note').forEach(b => b.addEventListener('click', () => enter(b.dataset.user)));
+$('#switch').addEventListener('click', leave);
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+$('#add-list').addEventListener('click', () => {
+  const id = newId();
+  lists[id] = { kind: 'shop', title: '', t: Date.now(), items: {} };
+  write(set(path(id), lists[id]));
+  $('#shop-lists').insertAdjacentHTML('beforeend', listHTML(id));
+  const sec = document.querySelector(`[data-list="${id}"]`);
+  sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  sec.querySelector('.list-title').focus({ preventScroll: true });
+});
+
+$('#main').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const sec = el.closest('[data-list]');
+  if (!sec) return;
+  const id = sec.dataset.list;
+  const l = lists[id];
+  const li = el.closest('[data-item]');
+  const act = el.dataset.act;
+
+  if (act === 'toggle' && li) {
+    const it = l.items[li.dataset.item];
+    it.done = !it.done;
+    write(set(path(id, 'items', li.dataset.item, 'done'), it.done));
+    li.classList.toggle('done', it.done);
+    li.querySelector('.check').setAttribute('aria-checked', it.done);
+    refreshMeta(sec, l);
+  } else if (act === 'del-item' && li) {
+    delete l.items[li.dataset.item];
+    write(remove(path(id, 'items', li.dataset.item)));
+    li.remove();
+    refreshMeta(sec, l);
+  } else if (act === 'clear') {
+    const gone = {};
+    for (const iid in l.items) if (l.items[iid].done) { gone[iid] = null; delete l.items[iid]; }
+    write(update(path(id, 'items'), gone));
+    rerenderList(id);
+  } else if (act === 'del-list') {
+    const name = l.title || 'הרשימה';
+    if (Object.keys(l.items).length && !confirm(`למחוק את "${name}" עם כל הפריטים שבה?`)) return;
+    delete lists[id];
+    write(remove(path(id)));
+    sec.remove();
+  }
+});
+
+$('#main').addEventListener('submit', e => {
+  e.preventDefault();
+  const form = e.target;
+  const id = form.closest('[data-list]').dataset.list;
+  const text = form.t.value.trim();
+  if (!text) return;
+  const iid = newId();
+  const it = { text, done: false, by: user, t: Date.now() };
+  lists[id].items[iid] = it;
+  write(set(path(id, 'items', iid), it));
+  const fresh = rerenderList(id);
+  fresh.querySelector('.add input').focus();
+});
+
+const titleTimers = {};
+$('#main').addEventListener('input', e => {
+  if (e.target.dataset.act !== 'title') return;
+  const id = e.target.closest('[data-list]').dataset.list;
+  lists[id].title = e.target.value;
+  clearTimeout(titleTimers[id]);
+  titleTimers[id] = setTimeout(() => write(set(path(id, 'title'), lists[id].title)), 400);
+});
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+$('#today').textContent = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+</script>
+</body>
+</html>
