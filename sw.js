@@ -1,6 +1,6 @@
 // Network first, so updates show up right away; falls back to the cache when offline.
 // Only this site's own files are cached; Firebase talks to its servers directly.
-const CACHE = 'reshimot-v2';
+const CACHE = 'reshimot-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

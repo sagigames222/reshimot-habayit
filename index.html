@@ -179,7 +179,8 @@
   .who .icon { width: 16px; height: 16px; color: var(--muted); }
   .today { font-size: 14px; color: var(--on-fridge-2); }
 
-  #main { overflow-x: clip; touch-action: pan-y; }
+  /* full height so a swipe anywhere on the screen counts; hidden is the fallback for Safari < 16 */
+  #main { min-height: 100dvh; overflow-x: hidden; overflow-x: clip; touch-action: pan-y; }
   .page { padding-bottom: calc(120px + env(safe-area-inset-bottom)); animation: fade 240ms var(--ease) backwards; }
   .page.slide { animation: slidein 280ms var(--ease) backwards; }
   @keyframes slidein { from { opacity: 0; transform: translateX(var(--enter-x, 0)); } }
@@ -757,13 +758,15 @@ function showTab(next, enterX) {
    RTL: the next page sits to the left, so dragging right moves forward. */
 (() => {
   const main = $('#main');
-  let sx = 0, sy = 0, dx = 0, axis = null, el = null, active = false;
+  let sx = 0, sy = 0, st = 0, dx = 0, axis = null, el = null, active = false, busy = false;
   const neighbor = d => ORDER[ORDER.indexOf(tab) + (d > 0 ? 1 : -1)];
 
   main.addEventListener('touchstart', e => {
-    if (e.touches.length > 1 || e.target.closest('input, .tabbar')) { active = false; return; }
+    // skip only the field being typed in, so the add rows and titles still swipe
+    const typing = e.target.closest('input') === document.activeElement;
+    if (busy || e.touches.length > 1 || typing || e.target.closest('.tabbar')) { active = false; return; }
     active = true; axis = null; dx = 0;
-    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
     el = pageEl(tab);
   }, { passive: true });
 
@@ -782,19 +785,22 @@ function showTab(next, enterX) {
     if (!active || axis !== 'x') { active = false; return; }
     active = false;
     const next = neighbor(dx);
-    el.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms';
-    if (next && Math.abs(dx) > 70) {
+    const page = el;
+    const flick = Math.abs(dx) > 30 && Math.abs(dx) / (Date.now() - st) > 0.4; // quick short swipe
+    page.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms';
+    if (next && (Math.abs(dx) > 70 || flick)) {
+      busy = true;
       const dir = Math.sign(dx);
-      el.style.transform = `translateX(${dir * window.innerWidth}px)`;
-      el.style.opacity = '0';
-      const done = el;
+      page.style.transform = `translateX(${dir * window.innerWidth}px)`;
+      page.style.opacity = '0';
       setTimeout(() => {
-        done.style.transition = done.style.transform = done.style.opacity = '';
+        page.style.transition = page.style.transform = page.style.opacity = '';
         showTab(next, -dir * 60);
+        busy = false;
       }, 180);
     } else {
-      el.style.transform = '';
-      setTimeout(() => { el.style.transition = ''; }, 220);
+      page.style.transform = '';
+      setTimeout(() => { page.style.transition = ''; }, 220);
     }
   };
   main.addEventListener('touchend', end);
