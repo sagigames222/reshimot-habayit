@@ -490,6 +490,10 @@ const FIREBASE_CONFIG = {
 const PEOPLE = { avigail: 'אביגיל', efrat: 'אפרת' };
 const LOCAL_KEY = 'beit-lists-v1';   // old on-device data, uploaded once
 const TAB_KEY = 'beit-tab';
+const ACCESS_KEY = 'beit-access';    // uid that this device knows has a slot
+const CACHE_KEY = 'beit-cache';      // last copy of the lists, for opening without reception
+const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
@@ -515,19 +519,26 @@ function gateMessage(title, msg, showForm = false) {
 
 /* ---------- firebase: sign in, check this device has a slot ---------- */
 let db, uid;
+let online = false, retryWhenOnline = false;
 if (!FIREBASE_CONFIG.apiKey) {
   gateMessage('עוד לא מחובר', 'חסרות הגדרות Firebase בקובץ');
 } else {
   const app = initializeApp(FIREBASE_CONFIG);
   const auth = getAuth(app);
   db = getDatabase(app);
+  onValue(ref(db, '.info/connected'), s => {
+    online = !!s.val();
+    if (online && retryWhenOnline) { retryWhenOnline = false; checkAccess(); }
+  });
   onAuthStateChanged(auth, u => {
     if (!u) {
       signInAnonymously(auth).catch(() => gateMessage('אין חיבור', 'צריך אינטרנט כדי להתחבר בפעם הראשונה'));
       return;
     }
     uid = u.uid;
-    checkAccess();
+    // a device that already got in doesn't need the server to open: lists come from the cache
+    if (read(ACCESS_KEY) === uid) startSync();
+    else checkAccess();
   });
 }
 
@@ -536,10 +547,11 @@ const denied = e => /permission/i.test(String(e && (e.code || e.message)));
 async function checkAccess() {
   try {
     await get(ref(db, 'data/ok'));
+    store(ACCESS_KEY, uid);
     startSync();
   } catch (e) {
     if (denied(e)) gateMessage('קוד כניסה', '', true);
-    else gateMessage('אין חיבור', 'בדקו את האינטרנט ונסו שוב');
+    else { retryWhenOnline = true; gateMessage('אין חיבור', 'נמשיך לבד כשהאינטרנט יחזור'); }
   }
 }
 
@@ -549,18 +561,22 @@ $('#join-form').addEventListener('submit', async e => {
   const err = $('#join-error');
   if (!code) return;
   err.hidden = true;
+  const noNet = 'אין חיבור לאינטרנט, נסו שוב בעוד רגע';
+  if (!online) { err.textContent = noNet; err.hidden = false; return; } // set() would wait forever offline
   const btn = $('#join-form button');
   btn.disabled = true;
+  let netError = false;
   for (const slot of ['s1', 's2', 's3']) {
     try {
       await set(ref(db, 'slots/' + slot), { uid, code, at: Date.now() });
       btn.disabled = false;
+      store(ACCESS_KEY, uid);
       startSync();
       return;
-    } catch (e2) { /* taken or wrong code, try the next slot */ }
+    } catch (e2) { if (!denied(e2)) netError = true; /* else taken or wrong code, try the next slot */ }
   }
   btn.disabled = false;
-  err.textContent = 'הקוד שגוי, או שכבר מחוברים 3 מכשירים';
+  err.textContent = netError ? noNet : 'הקוד שגוי, או שכבר מחוברים 3 מכשירים';
   err.hidden = false;
 });
 
@@ -569,6 +585,8 @@ function normalize(v) {
   const out = {};
   for (const id in (v || {})) {
     const l = v[id] || {};
+    // an extra list with no kind is left over from an add that raced its deletion
+    if (!l.kind && id !== 'main' && id !== 'chores') continue;
     const items = {};
     for (const iid in (l.items || {})) {
       const it = l.items[iid] || {};
@@ -601,8 +619,8 @@ let started = false;
 function startSync() {
   if (started) return;
   started = true;
-  screen('landing');
-  $('#summary').textContent = 'טוען…';
+  if (!user) screen('landing');
+  if (!lists) $('#summary').textContent = 'טוען…';
   onValue(ref(db, 'data/lists'), snap => {
     if (!snap.exists()) {
       set(ref(db, 'data/lists'), fromLocal()).then(() => {
@@ -611,11 +629,16 @@ function startSync() {
       return;
     }
     const incoming = normalize(snap.val());
+    store(CACHE_KEY, JSON.stringify(incoming));
     if (lists && stable(incoming) === stable(lists)) return; // our own change echoing back
     lists = incoming;
     renderLanding();
     if (user) renderPage(true);
-  }, () => gateMessage('אין גישה', 'המכשיר הזה כבר לא מחובר לרשימות'));
+  }, () => {
+    store(ACCESS_KEY, null);
+    store(CACHE_KEY, null);
+    gateMessage('אין גישה', 'המכשיר הזה כבר לא מחובר לרשימות');
+  });
 }
 
 const write = p => p.catch(e => console.warn('save failed', e));
@@ -713,7 +736,8 @@ function renderPage(keepFocus) {
   if (focus) {
     const el = document.querySelector(`[data-list="${focus.list}"] ${focus.cls}`);
     if (el) {
-      if (focus.cls === '.add input') el.value = focus.value;
+      el.value = focus.value; // keep what's being typed, title included
+      if (focus.cls === '.list-title') lists[focus.list].title = focus.value;
       el.focus({ preventScroll: true });
       try { el.setSelectionRange(focus.start, focus.end); } catch (e) {}
     }
@@ -878,12 +902,21 @@ $('#main').addEventListener('input', e => {
   const id = e.target.closest('[data-list]').dataset.list;
   lists[id].title = e.target.value;
   clearTimeout(titleTimers[id]);
-  titleTimers[id] = setTimeout(() => write(set(path(id, 'title'), lists[id].title)), 400);
+  const typed = e.target.value; // save what was typed, even if a snapshot replaced lists meanwhile
+  titleTimers[id] = setTimeout(() => write(set(path(id, 'title'), typed)), 400);
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 $('#today').textContent = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+
+// a device that got in before opens straight to its last copy of the lists, even without reception
+if (!lists && read(ACCESS_KEY)) {
+  try {
+    const cached = JSON.parse(read(CACHE_KEY));
+    if (cached) { lists = normalize(cached); if (!user) screen('landing'); renderLanding(); }
+  } catch (e) {}
+}
 </script>
 </body>
 </html>
