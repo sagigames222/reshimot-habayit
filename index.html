@@ -221,6 +221,15 @@
   .list-title::placeholder { color: var(--on-fridge-2); font-weight: 500; font-size: 26px; }
   .list-title:focus { background: color-mix(in srgb, var(--on-fridge) 8%, transparent); }
   .block-head .count { color: var(--on-fridge-2); }
+  .block-head .page-title { flex: 1; margin: 0; font-family: var(--hand); font-size: 40px; font-weight: 600; line-height: 1.2; }
+
+  /* fold arrow: points down when open, toward the reading side when folded */
+  .fold .icon { width: 22px; height: 22px; stroke-width: 2; transition: transform 220ms var(--ease); }
+  .folded .fold .icon { transform: rotate(90deg); }
+  .folded .sheet { display: none; }
+  .folded .block-head { margin-bottom: 0; }
+  .list-block.folded + .list-block { margin-top: 24px; }
+  .list-block.opening .sheet { animation: fade 220ms var(--ease) backwards; }
   .block-head .ghost { color: var(--on-fridge-2); }
   .block-head .ghost:hover { background: color-mix(in srgb, var(--on-fridge) 10%, transparent); color: var(--on-fridge); }
   .count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -371,6 +380,7 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
   <symbol id="i-list-plus" viewBox="0 0 24 24"><path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></symbol>
 </svg>
 
@@ -454,7 +464,6 @@
     </header>
 
     <div class="page" id="page-shop">
-      <h1>רשימת קניות</h1>
       <div id="shop-lists"></div>
       <button class="add-list" id="add-list"><svg class="icon"><use href="#i-list-plus"/></svg>רשימה נוספת</button>
     </div>
@@ -494,6 +503,9 @@ const ACCESS_KEY = 'beit-access';    // uid that this device knows has a slot
 const CACHE_KEY = 'beit-cache';      // last copy of the lists, for opening without reception
 const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
 const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const FOLD_KEY = 'beit-folded';      // lists folded on this device
+let folded = new Set();
+try { folded = new Set(JSON.parse(read(FOLD_KEY)) || []); } catch (e) {}
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = s => document.querySelector(s);
@@ -701,15 +713,20 @@ function listHTML(id) {
   const all = sortedItems(l);
   const items = [...all.filter(i => !i.done), ...all.filter(i => i.done)];
   const hasDone = all.some(i => i.done);
+  const isFolded = folded.has(id);
+  const fold = `<button class="ghost fold" data-act="fold" aria-expanded="${!isFolded}" aria-label="${isFolded ? 'פתיחת הרשימה' : 'כיווץ הרשימה'}"><svg class="icon"><use href="#i-chevron-down"/></svg></button>`;
   const head = kind === 'extra'
     ? `<div class="block-head">
         <input class="list-title" data-act="title" value="${esc(l.title)}" placeholder="שם הרשימה, למשל סופר-פארם" aria-label="שם הרשימה">
         <span class="count">${countLabel(l)}</span>
         <button class="ghost" aria-label="מחיקת הרשימה" data-act="del-list"><svg class="icon"><use href="#i-trash"/></svg></button>
+        ${fold}
       </div>`
+    : kind === 'main'
+    ? `<div class="block-head"><h1 class="page-title">רשימת קניות</h1><span class="count">${countLabel(l)}</span>${fold}</div>`
     : `<span class="count" hidden>${countLabel(l)}</span>`;
   const label = kind === 'chores' ? 'הוספת מטלה' : 'הוספת פריט';
-  return `<section class="list-block" data-list="${id}">
+  return `<section class="list-block${isFolded ? ' folded' : ''}" data-list="${id}">
     ${head}
     <div class="sheet">
     <ul class="items">${items.map(itemHTML).join('')}</ul>
@@ -856,7 +873,16 @@ $('#main').addEventListener('click', e => {
   const li = el.closest('[data-item]');
   const act = el.dataset.act;
 
-  if (act === 'toggle' && li) {
+  if (act === 'fold') {
+    // folding is this device's own view, so it lives in localStorage, not Firebase
+    const open = folded.has(id);
+    open ? folded.delete(id) : folded.add(id);
+    store(FOLD_KEY, JSON.stringify([...folded]));
+    sec.classList.toggle('folded', !open);
+    if (open) { sec.classList.add('opening'); setTimeout(() => sec.classList.remove('opening'), 260); }
+    el.setAttribute('aria-expanded', open);
+    el.setAttribute('aria-label', open ? 'כיווץ הרשימה' : 'פתיחת הרשימה');
+  } else if (act === 'toggle' && li) {
     const it = l.items[li.dataset.item];
     it.done = !it.done;
     write(set(path(id, 'items', li.dataset.item, 'done'), it.done));
